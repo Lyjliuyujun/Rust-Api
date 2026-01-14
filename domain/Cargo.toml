@@ -1,0 +1,16 @@
+[package]
+name = "domain"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+# 共享模块
+shared = { path = "../shared" }
+
+# 序列化
+serde.workspace = true
+
+# 工具库
+uuid.workspace = true
+chrono.workspace = true

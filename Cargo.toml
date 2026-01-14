@@ -1,0 +1,66 @@
+[workspace]
+members = [
+    "api-host",
+    "infrastructure",
+    "domain",
+    "application",
+    "shared",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Rust Architecture Team"]
+license = "MIT"
+
+[workspace.dependencies]
+# 异步运行时
+tokio = { version = "1.49.0", features = ["full"] }
+
+# 序列化
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.149"
+
+# 错误处理
+anyhow = "1.0.100"
+thiserror = "2.0.17"
+
+# 日志与追踪
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.22", features = ["env-filter", "json"] }
+
+# Web框架
+axum = "0.8.8"
+tower = "0.5.3"
+tower-http = { version = "0.6.8", features = ["cors", "trace", "compression-gzip"] }
+
+# 数据库
+sqlx = { version = "0.7", features = ["postgres", "runtime-tokio-native-tls", "chrono", "uuid"] }
+sea-orm = { version = "0.12", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros"] }
+
+# 缓存
+redis = { version = "1.0.2", features = ["tokio-comp", "connection-manager"] }
+moka = { version = "0.12.12", features = ["future"] }
+
+# HTTP客户端
+reqwest = { version = "0.13.1", features = ["json"] }
+
+# 工具库
+uuid = { version = "1.19.0", features = ["v4", "serde"] }
+chrono = { version = "0.4.42", features = ["serde"] }
+async-trait = "0.1.89"
+
+# 配置管理
+config = "0.15.19"
+
+# 密码加密
+argon2 = "0.6.0-rc.5"
+
+# 验证
+validator = { version = "0.20.0", features = ["derive"] }
+
+# OpenAPI文档
+utoipa = { version = "5.4.0", features = ["axum_extras"] }
+utoipa-swagger-ui = { version = "9.0.2", features = ["axum"] }
+

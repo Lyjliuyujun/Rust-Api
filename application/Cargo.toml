@@ -1,0 +1,31 @@
+[package]
+name = "application"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+# 共享模块
+shared = { path = "../shared" }
+
+# 领域模块
+domain = { path = "../domain" }
+
+# 异步运行时
+tokio.workspace = true
+
+# 异步trait
+async-trait.workspace = true
+
+# 序列化
+serde.workspace = true
+
+# 错误处理
+anyhow.workspace = true
+
+# 工具库
+uuid.workspace = true
+
+
+# 数据库（用于Repository实现）
+sqlx.workspace = true
