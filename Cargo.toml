@@ -3,6 +3,7 @@ members = [
     "api-host",
     "infrastructure",
     "domain",
+    "domain-macros",
     "application",
     "shared",
 ]
@@ -36,8 +37,7 @@ tower = "0.5.3"
 tower-http = { version = "0.6.8", features = ["cors", "trace", "compression-gzip"] }
 
 # 数据库
-sqlx = { version = "0.7", features = ["postgres", "runtime-tokio-native-tls", "chrono", "uuid"] }
-sea-orm = { version = "0.12", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros"] }
+sea-orm = { version = "0.12", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-chrono"] }
 
 # 缓存
 redis = { version = "1.0.2", features = ["tokio-comp", "connection-manager"] }
@@ -47,7 +47,7 @@ moka = { version = "0.12.12", features = ["future"] }
 reqwest = { version = "0.13.1", features = ["json"] }
 
 # 工具库
-uuid = { version = "1.19.0", features = ["v4", "serde"] }
+ferroid = { version = "0.7", features = ["snowflake", "atomic", "serde", "std", "alloc"] }
 chrono = { version = "0.4.42", features = ["serde"] }
 async-trait = "0.1.89"
 
@@ -59,6 +59,9 @@ argon2 = "0.6.0-rc.5"
 
 # 验证
 validator = { version = "0.20.0", features = ["derive"] }
+
+# 对象映射
+o2o = "0.2.0"
 
 # OpenAPI文档
 utoipa = { version = "5.4.0", features = ["axum_extras"] }

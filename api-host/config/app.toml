@@ -1,5 +1,5 @@
 [database]
-master_url = "postgresql://postgres:1qaz@WSX3edc@localhost:5432/postgres"
+master_url = "postgresql://postgres:1qaz@WSX3edc@localhost:5432/rust-postgres"
 slave_urls = []
 max_connections = 50
 
@@ -18,3 +18,17 @@ format = "json"
 [swagger]
 enabled = true      #是否启用swagger
 auto_open = true    #自动打开swagger
+
+[snowflake]
+machine_id = 5  #机器码
+datacenter_id = 1   #数据中心码
+
+
+[jsonwebtoken]
+enable=true
+issuer= "http://127.0.0.1:8888"
+audience= "http://127.0.0.1:8888"
+securityKey= "thisisaverylongsecretkeythatisatleast32bytes"
+#encodingType =0  #编码类型
+expires= 120
+refreshExpires= 10080

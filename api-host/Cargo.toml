@@ -44,5 +44,4 @@ utoipa.workspace = true
 utoipa-swagger-ui.workspace = true
 
 # 工具库
-uuid.workspace = true
 open = "5.0"  # 用于在浏览器中打开 URL

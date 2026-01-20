@@ -23,9 +23,8 @@ serde.workspace = true
 # 错误处理
 anyhow.workspace = true
 
-# 工具库
-uuid.workspace = true
+# 数据库（用于Repository接口定义）
+sea-orm.workspace = true
 
-
-# 数据库（用于Repository实现）
-sqlx.workspace = true
+# 对象映射
+o2o.workspace = true
