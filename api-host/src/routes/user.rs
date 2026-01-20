@@ -1,7 +1,6 @@
 use axum::{Router, routing::{get, post}, Json, extract::Path};
-use shared::ApiResult;
+use shared::{ApiResult, UserId};
 use application::{UserService, CreateUserCommand};
-use uuid::Uuid;
 
 /// 创建用户
 /// 
@@ -20,10 +19,10 @@ use uuid::Uuid;
 )]
 pub async fn create_user(
     Json(_cmd): Json<CreateUserCommand>,
-) -> Json<ApiResult<Uuid>> {
+) -> Json<ApiResult<UserId>> {
     // TODO: 实现实际的用户创建逻辑
     // 这里需要注入UserService
-    Json(ApiResult::success(Uuid::new_v4()))
+    Json(ApiResult::success(0))
 }
 
 /// 获取用户信息
@@ -34,7 +33,7 @@ pub async fn create_user(
     path = "/api/users/{id}",
     tag = "users",
     params(
-        ("id" = String, Path, description = "用户ID"),
+        ("id" = i64, Path, description = "用户ID"),
     ),
     responses(
         (status = 200, description = "获取成功"),
@@ -42,7 +41,7 @@ pub async fn create_user(
     ),
 )]
 pub async fn get_user(
-    Path(id): Path<Uuid>,
+    Path(id): Path<UserId>,
 ) -> Json<ApiResult<serde_json::Value>> {
     // TODO: 实现实际的用户查询逻辑
     Json(ApiResult::success(serde_json::json!({

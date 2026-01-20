@@ -1,7 +1,6 @@
 use axum::{Router, routing::{get, post}, Json, extract::Path};
-use shared::ApiResult;
+use shared::{ApiResult, OrderId};
 use application::CreateOrderCommand;
-use uuid::Uuid;
 
 /// 创建订单
 /// 
@@ -20,9 +19,9 @@ use uuid::Uuid;
 )]
 pub async fn create_order(
     Json(_cmd): Json<CreateOrderCommand>,
-) -> Json<ApiResult<Uuid>> {
+) -> Json<ApiResult<OrderId>> {
     // TODO: 实现实际的订单创建逻辑
-    Json(ApiResult::success(Uuid::new_v4()))
+    Json(ApiResult::success(0))
 }
 
 /// 获取订单信息
@@ -33,7 +32,7 @@ pub async fn create_order(
     path = "/api/orders/{id}",
     tag = "orders",
     params(
-        ("id" = String, Path, description = "订单ID"),
+        ("id" = i64, Path, description = "订单ID"),
     ),
     responses(
         (status = 200, description = "获取成功"),
@@ -41,7 +40,7 @@ pub async fn create_order(
     ),
 )]
 pub async fn get_order(
-    Path(id): Path<Uuid>,
+    Path(id): Path<OrderId>,
 ) -> Json<ApiResult<serde_json::Value>> {
     // TODO: 实现实际的订单查询逻辑
     Json(ApiResult::success(serde_json::json!({
