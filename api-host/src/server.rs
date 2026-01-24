@@ -4,12 +4,12 @@
 
 use anyhow::Result;
 use axum::Router;
-use infrastructure::config::{AppConfig, SwaggerConfig};
+use infrastructure::config::AppConfig;
 use tracing::info;
 use std::process::Command;
 
 /// 启动HTTP服务器
-pub async fn start_server(app: Router, config: &AppConfig) -> Result<()> {
+pub async fn start_server(app: Router<()>, config: &AppConfig) -> Result<()> {
     let addr = format!("{}:{}", config.server.host, config.server.port);
     info!("服务器启动在: {}", addr);
     

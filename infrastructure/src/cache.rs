@@ -3,7 +3,8 @@ use redis::{Client as RedisClient, AsyncCommands};
 use std::sync::Arc;
 use std::time::Duration;
 use serde::{Deserialize, Serialize};
-use shared::Result;
+use async_trait::async_trait;
+use shared::{Result, CacheService as CacheServiceTrait};
 use crate::config::RedisConfig;
 
 /// 多级缓存服务（本地缓存 + Redis）
@@ -29,11 +30,13 @@ impl CacheService {
             remote: Arc::new(client),
         })
     }
-    
-    /// 获取缓存值
-    pub async fn get<T>(&self, key: &str) -> Result<Option<T>>
+}
+
+#[async_trait::async_trait]
+impl CacheServiceTrait for CacheService {
+    async fn get<T>(&self, key: &str) -> Result<Option<T>>
     where
-        T: for<'de> Deserialize<'de>,
+        T: for<'de> serde::Deserialize<'de> + Send + Sync,
     {
         // L1: 本地缓存
         if let Some(value) = self.local.get(key).await {
@@ -66,10 +69,9 @@ impl CacheService {
         Ok(None)
     }
     
-    /// 设置缓存值
-    pub async fn set<T>(&self, key: &str, value: &T, ttl: Duration) -> Result<()>
+    async fn set<T>(&self, key: &str, value: &T, ttl: Duration) -> Result<()>
     where
-        T: Serialize,
+        T: serde::Serialize + Send + Sync,
     {
         let serialized = serde_json::to_vec(value)
             .map_err(|e| shared::AppError::Serialization(e))?;
@@ -86,8 +88,7 @@ impl CacheService {
         Ok(())
     }
     
-    /// 删除缓存
-    pub async fn delete(&self, key: &str) -> Result<()> {
+    async fn delete(&self, key: &str) -> Result<()> {
         self.local.invalidate(key).await;
         
         let mut conn = self.remote.get_multiplexed_async_connection().await

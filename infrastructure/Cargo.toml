@@ -26,9 +26,12 @@ tracing-subscriber.workspace = true
 # 配置管理
 config.workspace = true
 
-# 数据库
-sqlx.workspace = true
-sea-orm.workspace = true
+# 数据库（Diesel 作为主 ORM）
+diesel.workspace = true
+# PostgreSQL 客户端库（使用 bundled 特性，自动编译，无需系统安装）
+pq-sys.workspace = true
+# OpenSSL（使用 vendored 特性，自动编译，pq-sys bundled 需要）
+openssl-sys.workspace = true
 
 # 缓存
 redis.workspace = true
@@ -40,11 +43,8 @@ reqwest.workspace = true
 # 工具库
 async-trait.workspace = true
 chrono.workspace = true
-uuid.workspace = true
 
 # 密码加密
 argon2.workspace = true
 
-# Repository实现需要domain和application类型
-domain = { path = "../domain" }
-application = { path = "../application" }
+# Repository trait 定义在 infrastructure 层，不再需要 application 依赖

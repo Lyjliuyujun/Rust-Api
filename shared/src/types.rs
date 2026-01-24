@@ -1,11 +1,7 @@
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-/// 用户ID
-pub type UserId = Uuid;
-
-/// 订单ID
-pub type OrderId = Uuid;
+/// 实体ID类型（雪花ID）
+pub type EntityId = i64;
 
 /// 分页参数
 #[derive(Debug, Deserialize, Serialize)]

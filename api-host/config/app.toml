@@ -1,5 +1,5 @@
 [database]
-master_url = "postgresql://postgres:1qaz@WSX3edc@localhost:5432/rust-postgres"
+master_url = "postgresql://postgres:1qaz%40WSX3edc@localhost:5432/rust-postgres"  #在Diesel中@为关键字，所以将@手动转义为%40
 slave_urls = []
 max_connections = 50
 

@@ -8,8 +8,8 @@ authors.workspace = true
 # 共享模块
 shared = { path = "../shared" }
 
-# 领域模块
-domain = { path = "../domain" }
+# 基础设施模块（用于访问模型）
+infrastructure = { path = "../infrastructure" }
 
 # 异步运行时
 tokio.workspace = true
@@ -23,8 +23,13 @@ serde.workspace = true
 # 错误处理
 anyhow.workspace = true
 
-# 数据库（用于Repository接口定义）
-sea-orm.workspace = true
+# 时间处理
+chrono.workspace = true
+
+# 工具库（已移除 uuid，统一使用雪花ID）
 
 # 对象映射
 o2o.workspace = true
+
+# OpenAPI 文档生成（用于 Command 结构体的 ToSchema）
+utoipa.workspace = true

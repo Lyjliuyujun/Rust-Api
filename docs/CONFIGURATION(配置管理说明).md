@@ -85,6 +85,10 @@ $env:APP__SERVER__HOST = "0.0.0.0"
 $env:APP__SERVER__PORT = "3000"
 $env:APP__LOGGING__LEVEL = "info"
 $env:APP__LOGGING__FORMAT = "json"
+$env:APP__SWAGGER__ENABLED = "true"
+$env:APP__SWAGGER__AUTO_OPEN = "true"
+$env:APP__SNOWFLAKE__MACHINE_ID = "5"
+$env:APP__SNOWFLAKE__DATACENTER_ID = "1"
 ```
 
 ```bash
@@ -97,6 +101,10 @@ export APP__SERVER__HOST="0.0.0.0"
 export APP__SERVER__PORT=3000
 export APP__LOGGING__LEVEL="info"
 export APP__LOGGING__FORMAT="json"
+export APP__SWAGGER__ENABLED="true"
+export APP__SWAGGER__AUTO_OPEN="true"
+export APP__SNOWFLAKE__MACHINE_ID="5"
+export APP__SNOWFLAKE__DATACENTER_ID="1"
 ```
 
 ## 使用场景示例
@@ -158,13 +166,88 @@ export APP__REDIS__URL="redis://prod_redis:6379"
 cargo run --bin api-host
 ```
 
+## 配置项详细说明
+
+### 数据库配置
+
+```toml
+[database]
+master_url = "postgresql://user:password@host:5432/database"  # 主数据库连接字符串（必需）
+slave_urls = []  # 从数据库连接字符串列表（可选，用于读写分离）
+max_connections = 50  # 最大连接数
+```
+
+### Redis 配置
+
+```toml
+[redis]
+url = "redis://localhost:6379"  # Redis 连接字符串（必需）
+max_connections = 10  # 最大连接数
+```
+
+### 服务器配置
+
+```toml
+[server]
+host = "0.0.0.0"  # 监听地址
+port = 3000       # 监听端口
+```
+
+### 日志配置
+
+```toml
+[logging]
+level = "info"    # 日志级别：trace, debug, info, warn, error
+format = "json"   # 日志格式：json 或 text
+```
+
+### Swagger 配置
+
+```toml
+[swagger]
+enabled = true      # 是否启用 Swagger UI（开发环境建议 true，生产环境建议 false）
+auto_open = true    # 启动时是否自动打开浏览器（仅开发环境）
+```
+
+### 雪花ID配置
+
+```toml
+[snowflake]
+machine_id = 5      # 机器ID，范围 0-31（5位）
+datacenter_id = 1   # 数据中心ID，范围 0-31（5位）
+```
+
+**雪花ID配置说明**：
+- 系统会自动合并 `datacenter_id` 和 `machine_id` 为 10位机器标识
+- 合并公式：`combined_machine_id = (datacenter_id << 5) | machine_id`
+- 合并后的范围：0-1023（10位）
+- **重要**：不同服务器实例应使用不同的 `machine_id` 或 `datacenter_id` 组合，确保生成的ID唯一性
+- 示例：
+  - 服务器1：`datacenter_id=1, machine_id=1` → combined_id=33
+  - 服务器2：`datacenter_id=1, machine_id=2` → combined_id=34
+  - 服务器3：`datacenter_id=2, machine_id=1` → combined_id=65
+
+### JWT 配置
+
+```toml
+[jsonwebtoken]
+enable = true
+issuer = "http://127.0.0.1:8888"      # Token 发行者
+audience = "http://127.0.0.1:8888"     # Token 受众
+securityKey = "your-secret-key-here"   # 密钥（至少32字节）
+expires = 120                          # Access Token 过期时间（分钟）
+refreshExpires = 10080                 # Refresh Token 过期时间（分钟）
+```
+
 ## 配置验证
 
 应用启动时会自动验证必需配置项：
 - `database.master_url` - 数据库连接字符串（必需）
 - `redis.url` - Redis 连接字符串（必需）
+- `snowflake.machine_id` - 机器ID（必需，范围 0-31）
+- `snowflake.datacenter_id` - 数据中心ID（必需，范围 0-31）
 
-如果缺少必需配置，应用会显示详细的错误信息，指导如何配置。
+如果缺少必需配置或配置值超出范围，应用会显示详细的错误信息，指导如何配置。
 
 ## 配置优先级示例
 
@@ -225,8 +308,36 @@ export APP__SERVER__PORT=8080
 
 **解决方案**：
 1. 验证 TOML 文件格式是否正确
-2. 检查环境变量命名是否正确（使用双下划线 `__`）
+2. 检查环境变量命名是否正确（使用双下划线 `__`，前缀 `APP__`）
 3. 查看详细错误信息中的具体字段
+
+### 错误：雪花ID生成器初始化失败
+
+**错误信息**：
+```
+machine_id 超出有效范围: XXX（必须在 0-1023 之间）
+```
+
+**原因**：`machine_id` 或 `datacenter_id` 配置值超出范围
+
+**解决方案**：
+- `machine_id` 范围：0-31（5位）
+- `datacenter_id` 范围：0-31（5位）
+- 系统会自动合并为 10位机器标识（范围 0-1023）
+- 检查配置文件中的 `[snowflake]` 配置项
+
+### 错误：雪花ID生成器已初始化
+
+**错误信息**：
+```
+雪花ID生成器已经初始化，无法更改 machine_id
+```
+
+**原因**：雪花ID生成器只能初始化一次，无法在运行时更改
+
+**解决方案**：
+- 重启应用以重新初始化
+- 确保所有服务器实例使用不同的 `machine_id` 或 `datacenter_id` 组合
 
 ## 迁移指南
 

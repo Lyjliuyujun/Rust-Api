@@ -4,7 +4,7 @@ use thiserror::Error;
 #[derive(Error, Debug)]
 pub enum AppError {
     #[error("数据库错误: {0}")]
-    Database(#[from] sqlx::Error),
+    Database(String),
     
     #[error("业务错误: {0}")]
     Business(String),
@@ -39,6 +39,7 @@ impl AppError {
             AppError::NotFound(_) => 404,
             AppError::Validation(_) => 400,
             AppError::Business(_) => 400,
+            AppError::Database(_) => 500,
             _ => 500,
         }
     }

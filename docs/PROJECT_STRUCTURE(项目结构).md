@@ -23,25 +23,25 @@ Rust-Api/
 │   └── src/
 │       ├── lib.rs               # 模块导出
 │       ├── error.rs             # 错误类型定义
-│       ├── types.rs             # 共享类型（UserId、OrderId等）
+│       ├── types.rs             # 共享类型（EntityId、Pagination等）
 │       ├── result.rs            # API响应格式
-│       └── crypto.rs             # 密码服务接口定义
-│
-├── domain/                       # 领域模型层
-│   ├── Cargo.toml
-│   └── src/
-│       ├── lib.rs               # 模块导出
-│       ├── user.rs              # 用户领域模型
-│       ├── order.rs             # 订单领域模型
-│       └── events.rs            # 领域事件定义
+│       ├── crypto.rs            # 密码服务接口定义
+│       ├── snowflake.rs         # 雪花ID生成器
+│       └── cache.rs             # 缓存服务接口定义
 │
 ├── application/                  # 应用服务层
 │   ├── Cargo.toml
 │   └── src/
-│       ├── lib.rs               # 模块导出
-│       ├── repository.rs        # Repository接口定义（UserRepository、OrderRepository）
-│       ├── user_service.rs      # 用户服务
-│       └── order_service.rs     # 订单服务
+│       ├── lib.rs               # 模块导出，导出 Service 和 Command 类型
+│       └── service/             # 服务实现（不使用 trait，直接使用具体结构体，从 infrastructure 导入 Repository trait）
+│           ├── mod.rs           # 服务模块导出
+│           ├── base_service.rs  # 基础服务接口和实现
+│           ├── sys_user/        # 系统用户服务
+│           │   ├── mod.rs
+│           │   └── service.rs
+│           └── sys_role/        # 系统角色服务
+│               ├── mod.rs
+│               └── service.rs
 │
 ├── infrastructure/              # 基础设施层
 │   ├── Cargo.toml
@@ -53,7 +53,19 @@ Rust-Api/
 │       ├── cache.rs             # 缓存服务
 │       ├── crypto.rs            # 密码服务实现
 │       ├── http_client.rs       # HTTP客户端
-│       └── repository_impl.rs   # Repository具体实现
+│       ├── schema.rs            # Diesel schema定义
+│       ├── models/               # 业务模型（Diesel 模型）
+│       │   ├── mod.rs
+│       │   ├── sys_user.rs      # 系统用户模型
+│       │   └── sys_role.rs      # 系统角色模型
+│       └── repository/          # Repository实现
+│           ├── mod.rs
+│           ├── sys_user/        # 用户Repository
+│           │   ├── mod.rs
+│           │   └── repository.rs
+│           └── sys_role/        # 角色Repository
+│               ├── mod.rs
+│               └── repository.rs
 │
 ├── api-host/                    # API入口
 │   ├── Cargo.toml
@@ -61,21 +73,32 @@ Rust-Api/
 │   │   └── app.toml             # 应用配置文件
 │   └── src/
 │       ├── main.rs              # 程序入口
-│       ├── app.rs               # 应用组装
+│       ├── bootstrap.rs         # 应用启动引导（初始化日志、配置、数据库、缓存、雪花ID）
+│       ├── server.rs            # HTTP服务器启动模块
+│       ├── app.rs               # 应用组装（路由和中间件）
 │       ├── openapi.rs           # OpenAPI文档定义
 │       ├── macros.rs            # 路由宏定义（简化OpenAPI注解）
 │       ├── routes/              # 路由模块
 │       │   ├── mod.rs
-│       │   ├── health.rs        # 健康检查路由
-│       │   ├── user.rs          # 用户路由
-│       │   ├── order.rs         # 订单路由
-│       │   └── user_example.rs  # 示例文件（展示宏的使用）
+│       │   ├── sys_user/        # 系统用户路由
+│       │   │   ├── mod.rs
+│       │   │   └── handlers.rs
+│       │   ├── sys_role/        # 系统角色路由
+│       │   │   ├── mod.rs
+│       │   │   └── handlers.rs
+│       │   └── MACROS_EXAMPLES(路由宏使用示例).md  # 宏使用示例文档
 │       └── middleware/          # 中间件模块
 │           ├── mod.rs
 │           └── auth.rs          # 认证中间件
 │
 └── migrations/                  # 数据库迁移
-    └── README.md                # 迁移说明
+    ├── README.md                # 迁移说明
+    ├── 20250101000000_create_sys_user_table/  # 系统用户表迁移
+    │   ├── up.sql               # 创建表SQL
+    │   └── down.sql             # 回滚SQL
+    └── 20250101000001_create_sys_role_table/  # 系统角色表迁移
+        ├── up.sql               # 创建表SQL
+        └── down.sql             # 回滚SQL
 ```
 
 ---
@@ -97,9 +120,11 @@ Rust-Api/
 | 文件 | 说明 | 关键内容 |
 |------|------|---------|
 | `error.rs` | 错误类型定义 | `AppError` 枚举，统一错误处理 |
-| `types.rs` | 共享类型 | `UserId`、`OrderId`、`Pagination` 等 |
+| `types.rs` | 共享类型 | `EntityId`、`Pagination`、`PaginatedResponse` 等 |
 | `result.rs` | API响应格式 | `ApiResult<T>` 统一响应结构 |
 | `crypto.rs` | 密码服务接口 | `PasswordService` trait |
+| `snowflake.rs` | 雪花ID生成器 | `init_snowflake_generator()`、`generate_snowflake_id()`、`next_id()` |
+| `cache.rs` | 缓存服务接口 | `CacheService` trait |
 
 **关键设计**：
 - ✅ 定义接口（trait），不实现具体逻辑
@@ -107,43 +132,6 @@ Rust-Api/
 - ✅ 提供统一的错误处理和响应格式
 
 ---
-
-### 2. domain（领域模型层）
-
-**路径**：`domain/`
-
-**职责**：定义业务领域模型和领域规则
-
-**依赖关系**：
-- 依赖：`shared`（使用类型和错误处理）
-- 被依赖：`application`、`infrastructure`、`shared`
-
-**核心文件**：
-
-| 文件 | 说明 | 关键内容 |
-|------|------|---------|
-| `user.rs` | 用户领域模型 | `User` 实体，用户创建逻辑 |
-| `order.rs` | 订单领域模型 | `Order` 实体，订单状态流转规则 |
-| `events.rs` | 领域事件 | `DomainEvent` 枚举，各种领域事件 |
-
-**关键设计**：
-- ✅ 包含业务规则和领域逻辑
-- ✅ 不依赖基础设施（数据库、缓存等）
-- ✅ 实体方法应该是纯函数
-- ✅ 状态流转规则在实体内部定义
-
-**示例**：
-```rust
-// domain/src/order.rs
-impl Order {
-    pub fn transition_to(mut self, new_status: OrderStatus) -> Result<Self> {
-        // 领域规则验证
-        self.validate_transition(new_status)?;
-        self.status = new_status;
-        Ok(self)
-    }
-}
-```
 
 ---
 
@@ -154,37 +142,51 @@ impl Order {
 **职责**：实现业务流程编排，协调领域模型和基础设施
 
 **依赖关系**：
-- 依赖：`shared`、`domain`
+- 依赖：`shared`、`infrastructure`（使用 Repository trait 和 models）
 - 被依赖：`api-host`
-- **不依赖**：`infrastructure`（避免循环依赖）
+- **重要说明**：application 依赖 infrastructure 来使用 Repository trait 和业务模型
 
 **核心文件**：
 
 | 文件 | 说明 | 关键内容 |
 |------|------|---------|
-| `repository.rs` | Repository接口定义 | `UserRepository`、`OrderRepository` trait |
-| `user_service.rs` | 用户服务 | `UserService`，用户创建、查询、密码验证 |
-| `order_service.rs` | 订单服务 | `OrderService`，订单创建、状态更新 |
+| `lib.rs` | 模块导出 | 导出 Service 和 Command 类型 |
+| `service/base_service.rs` | 基础服务接口 | `IBaseService` trait、`BaseService`、`BaseServiceSystem`（当前未使用） |
+| `service/sys_user/service.rs` | 系统用户服务 | `SysUserService`，用户创建、查询、更新、删除（不使用 trait） |
+| `service/sys_role/service.rs` | 系统角色服务 | `SysRoleService`，角色创建、查询、更新、删除（不使用 trait） |
+
+**重要说明**：
+- ⚠️ **Repository trait 定义在 infrastructure 层**，Service 文件中直接使用 `use infrastructure::{Entity}Repository;` 导入
+- ⚠️ **Service 不使用 trait**：当前项目中各实体的 Service 采用独立实现方式，不使用 trait
+- ✅ 新代码应直接从 `infrastructure` 导入 Repository trait
 
 **关键设计**：
-- ✅ 不包含核心业务规则（规则在domain层）
-- ✅ 负责流程编排和事务管理
+- ✅ 负责业务流程编排和事务管理
 - ✅ 通过依赖注入获取Repository和工具服务
 - ✅ 所有方法都是异步的
+- ⚠️ **Repository trait 定义在 infrastructure 层**，Service 文件中直接使用 `use infrastructure::{Entity}Repository;` 导入
+- ⚠️ **Service 不使用 trait**：当前项目中各实体的 Service 采用独立实现方式，不使用 trait
 
 **示例**：
 ```rust
-// application/src/user_service.rs
-pub struct UserService {
-    user_repo: Arc<dyn UserRepository>,
+// application/src/service/sys_user/service.rs
+pub struct SysUserService {
+    user_repo: Arc<dyn SysUserRepository>,
     password_service: Arc<dyn PasswordService>,
 }
 
-impl UserService {
-    pub async fn create_user(&self, cmd: CreateUserCommand) -> Result<UserId> {
-        // 1. 业务规则验证（调用domain方法）
-        // 2. 调用Repository保存
-        // 3. 发布领域事件（可选）
+impl SysUserService {
+    pub fn new(
+        user_repo: Arc<dyn SysUserRepository>,
+        password_service: Arc<dyn PasswordService>,
+    ) -> Self {
+        Self { user_repo, password_service }
+    }
+    
+    pub async fn create_user(&self, cmd: CreateSysUserCommand) -> Result<i64> {
+        // 1. 生成雪花ID
+        // 2. 密码加密
+        // 3. 调用Repository保存
     }
 }
 ```
@@ -198,34 +200,45 @@ impl UserService {
 **职责**：提供技术基础设施的具体实现
 
 **依赖关系**：
-- 依赖：`shared`、`domain`
-- 被依赖：`api-host`
-- **不依赖**：`application`（避免循环依赖）
+- 依赖：`shared`
+- 被依赖：`api-host`、`application`（application 使用 infrastructure 的 Repository trait 和模型）
 
 **核心文件**：
 
 | 文件 | 说明 | 关键内容 |
 |------|------|---------|
-| `config.rs` | 配置管理 | `AppConfig`，配置加载和解析 |
+| `config/` | 配置管理模块 | `AppConfig`、`DatabaseConfig`、`RedisConfig`、`ServerConfig`、`SwaggerConfig`、`SnowflakeConfig` |
 | `logging.rs` | 日志初始化 | `init_logging()`，日志系统初始化 |
-| `database.rs` | 数据库连接池 | `DatabasePool`，支持读写分离 |
+| `database.rs` | 数据库连接池 | `DatabasePool`、`PgPool`，支持读写分离（Diesel） |
 | `cache.rs` | 缓存服务 | `CacheService`，多级缓存（本地+Redis） |
 | `crypto.rs` | 密码服务实现 | `Argon2PasswordService`，密码哈希和验证 |
 | `http_client.rs` | HTTP客户端 | `HttpClient`，外部HTTP请求封装 |
-| `repository_impl.rs` | Repository实现 | `SqlxUserRepository`、`SqlxOrderRepository` |
+| `schema.rs` | Diesel schema | `diesel::table!` 宏定义表结构 |
+| `models/` | 业务模型 | `SysUser`、`SysRole` 等 Diesel 模型 |
+| `repository/sys_user/mod.rs` | 用户Repository接口 | `SysUserRepository` trait **定义** |
+| `repository/sys_user/repository.rs` | 用户Repository实现 | `DieselSysUserRepository`（实现 `SysUserRepository` trait） |
+| `repository/sys_role/mod.rs` | 角色Repository接口 | `SysRoleRepository` trait **定义** |
+| `repository/sys_role/repository.rs` | 角色Repository实现 | `DieselSysRoleRepository`（实现 `SysRoleRepository` trait） |
+
+**重要说明**：
+- ✅ **Repository trait 定义在 infrastructure 层**（如 `repository/sys_user/mod.rs`）
+- ✅ Repository 实现也在 infrastructure 层（如 `repository/sys_user/repository.rs`）
+- ✅ Service 文件中直接使用 `use infrastructure::{Entity}Repository;` 导入 Repository trait
 
 **关键设计**：
-- ✅ 实现shared模块定义的接口
+- ✅ **定义 Repository trait**：Repository trait 定义在 infrastructure 层
+- ✅ **实现 Repository trait**：提供 Repository 的具体实现
+- ✅ 实现 shared 模块定义的接口（如 `PasswordService`、`CacheService`）
 - ✅ 包含所有技术细节（数据库操作、缓存操作等）
 - ✅ 不包含业务逻辑
 
 **示例**：
 ```rust
-// infrastructure/src/repository_impl.rs
+// infrastructure/src/repository/sys_user/repository.rs
 #[async_trait]
-impl UserRepository for SqlxUserRepository {
-    async fn save(&self, user: User) -> Result<()> {
-        // 数据库操作实现
+impl SysUserRepository for DieselSysUserRepository {
+    async fn save(&self, user: SysUser) -> Result<()> {
+        // 使用 Diesel 进行数据库操作
     }
 }
 ```
@@ -246,28 +259,55 @@ impl UserRepository for SqlxUserRepository {
 
 | 文件 | 说明 | 关键内容 |
 |------|------|---------|
-| `main.rs` | 程序入口 | 初始化日志、数据库、缓存，启动服务器 |
-| `app.rs` | 应用组装 | `create_app()`，组装所有依赖和路由 |
-| `openapi.rs` | OpenAPI文档 | `ApiDoc`，Swagger UI 文档定义 |
-| `routes/health.rs` | 健康检查路由 | `/health` 端点 |
-| `routes/user.rs` | 用户路由 | `/api/users` 相关端点 |
-| `routes/order.rs` | 订单路由 | `/api/orders` 相关端点 |
+| `main.rs` | 程序入口 | 调用 `bootstrap()` 初始化，调用 `create_app()` 创建路由，调用 `start_server()` 启动服务器 |
+| `bootstrap.rs` | 应用启动引导 | `bootstrap()`，按顺序初始化：日志 → 配置 → 数据库 → 缓存 → 雪花ID |
+| `server.rs` | HTTP服务器启动 | `start_server()`，启动 Axum HTTP 服务器，支持自动打开 Swagger UI |
+| `app.rs` | 应用组装 | `create_app()`，组装路由和中间件，根据配置决定是否启用 Swagger UI |
+| `openapi.rs` | OpenAPI文档 | `ApiDoc`，聚合所有 API 路径，生成 Swagger UI 文档 |
+| `macros.rs` | 路由宏定义 | 简化 OpenAPI 注解的宏（`api_get!`、`api_post!` 等） |
+| `routes/sys_user/handlers.rs` | 系统用户路由处理器 | `/api/sys/users` 相关端点（CRUD操作） |
+| `routes/sys_role/handlers.rs` | 系统角色路由处理器 | `/api/sys/roles` 相关端点（CRUD操作） |
 | `middleware/auth.rs` | 认证中间件 | JWT验证中间件 |
 
 **关键设计**：
-- ✅ 组装所有依赖（Repository、Service等）
 - ✅ 定义HTTP路由和处理器
 - ✅ 应用中间件（认证、日志等）
 - ✅ 处理HTTP请求和响应
+- ✅ 路由处理器通过 `State<AppState>` 注入服务实例（避免重复创建，提升性能）
 
-**示例**：
+**启动流程**：
 ```rust
-// api-host/src/app.rs
-pub async fn create_app() -> Result<Router> {
-    // 1. 创建Repository
-    // 2. 创建Service
-    // 3. 创建路由
-    // 4. 应用中间件
+// api-host/src/main.rs
+#[tokio::main]
+async fn main() -> Result<()> {
+    // 1. 初始化应用（日志、配置、数据库、缓存、雪花ID）
+    let config = bootstrap().await?;
+    
+    // 2. 创建应用路由
+    let app = create_app(&config.swagger).await?;
+    
+    // 3. 启动HTTP服务器
+    start_server(app, &config).await?;
+    
+    Ok(())
+}
+```
+
+**路由处理器示例**：
+```rust
+// api-host/src/routes/sys_user/handlers.rs
+use axum::extract::State;
+use crate::state::AppState;
+
+pub async fn create_user(
+    State(state): State<AppState>,  // 通过 State 注入服务
+    Json(cmd): Json<CreateSysUserCommand>,
+) -> Json<ApiResult<i64>> {
+    // 使用注入的服务实例
+    match state.user_service.create_user(cmd).await {
+        Ok(id) => Json(ApiResult::success(id)),
+        Err(e) => Json(ApiResult::from_error(&e)),
+    }
 }
 ```
 
@@ -290,23 +330,23 @@ pub async fn create_app() -> Result<Router> {
        └─────────────────┼─────────────────┘
                          │
                   ┌──────▼──────┐
-                  │   domain    │
-                  │  (领域模型) │
+                  │ infrastructure │
+                  │  (业务模型)   │
+                  │  (Diesel模型) │
                   └─────────────┘
 ```
 
 ### 依赖规则
 
 1. **shared** → 无业务依赖（只依赖标准库和基础工具库）
-2. **domain** → `shared`（使用类型和错误处理）
-3. **application** → `shared`、`domain`（不依赖infrastructure）
-4. **infrastructure** → `shared`、`domain`（不依赖application）
-5. **api-host** → 所有模块（负责组装）
+2. **application** → `shared`、`infrastructure`（使用 Repository trait 和 models）
+3. **infrastructure** → `shared`（定义 Repository trait 和实现，提供技术基础设施）
+4. **api-host** → 所有模块（负责组装）
 
 ### 为什么这样设计？
 
 - ✅ **避免循环依赖**：application和infrastructure不互相依赖
-- ✅ **依赖倒置**：application定义Repository接口，infrastructure实现接口
+- ✅ **依赖倒置**：Repository trait定义在infrastructure层，通过trait实现了解耦
 - ✅ **清晰边界**：每层职责明确，易于维护
 - ✅ **共享模块独立**：shared模块不依赖业务模块，只提供基础类型和接口
 
@@ -325,29 +365,63 @@ api-host/middleware (中间件层)
   ↓
 application/{entity}_service (服务层)
   ↓
-domain/{entity} (领域模型层)
+application/service/{entity}/service.rs (服务层，业务规则验证和流程编排)
   ↓
 infrastructure/repository_impl (数据访问层)
   ↓
 数据库/缓存
 ```
 
-### 依赖注入流程
+### 应用启动流程
 
 ```
 main.rs
   ↓
-初始化基础设施 (数据库、缓存)
+bootstrap() - 应用启动引导
+  ├─ init_logging() - 初始化日志
+  ├─ load_config() - 加载配置
+  ├─ init_database_pool() - 初始化数据库连接池
+  ├─ init_cache_service() - 初始化缓存服务
+  └─ init_snowflake_generator() - 初始化雪花ID生成器
   ↓
-app.rs
+create_app() - 创建应用路由
+  ├─ 创建 AppState（包含所有服务实例）
+  ├─ 合并路由（sys_user、sys_role）
+  ├─ 应用中间件（TraceLayer、CorsLayer、auth）
+  ├─ 注入 State（with_state(state)）
+  └─ 根据配置决定是否启用 Swagger UI
   ↓
-创建Repository (infrastructure)
+start_server() - 启动HTTP服务器
+  ├─ 绑定地址和端口
+  ├─ 可选：自动打开 Swagger UI
+  └─ 启动 Axum 服务器
+```
+
+### 请求处理流程
+
+```
+HTTP请求
   ↓
-创建Service (application)
+api-host/routes (路由层)
+  ├─ 通过 State<AppState> 提取服务实例（避免重复创建）
+  └─ 调用服务方法
   ↓
-创建Router (api-host)
+api-host/middleware (中间件层)
+  ├─ auth 中间件（⚠️ 当前为透传，生产环境需实现 JWT 校验）
+  └─ 其他中间件（日志、CORS 等）
   ↓
-注入State到路由处理器
+application/service (服务层)
+  ├─ 业务逻辑编排
+  ├─ 调用Repository（通过 trait 或具体类型）
+  ├─ 使用工具服务（密码加密、雪花ID生成等）
+  └─ 使用缓存服务（通过 IBaseService::cache()）
+  ↓
+infrastructure/repository (数据访问层)
+  ├─ 使用 BaseRepository 工具函数（get_write_conn、get_read_conn、map_db_error）
+  ├─ 使用 Diesel 进行数据库操作
+  └─ 返回结果
+  ↓
+返回响应
 ```
 
 ---
@@ -356,40 +430,57 @@ app.rs
 
 ### 1. Repository模式
 
-**定义**：在shared模块定义接口，在infrastructure模块实现
+**定义**：Repository trait 定义在 infrastructure 层，实现在 infrastructure 层
 
 **优点**：
 - 解耦业务逻辑和数据访问
 - 便于测试（可以mock Repository）
 - 支持多种数据源（数据库、缓存、文件等）
+- 使用 BaseRepository 工具函数，减少重复代码
 
 **示例**：
 ```rust
-// shared/src/repository.rs (接口定义)
-pub trait UserRepository: Send + Sync {
-    async fn save(&self, user: User) -> Result<()>;
+// infrastructure/src/repository/sys_user/mod.rs (trait定义)
+#[async_trait]
+pub trait SysUserRepository: Send + Sync {
+    async fn save(&self, user: SysUser) -> Result<()>;
 }
 
-// infrastructure/src/repository_impl.rs (具体实现)
-impl UserRepository for SqlxUserRepository {
-    async fn save(&self, user: User) -> Result<()> {
-        // 数据库操作
+// infrastructure/src/repository/sys_user/repository.rs (具体实现)
+use crate::repository::base_repository::{map_db_error, get_write_conn};  // 使用 BaseRepository 工具函数
+
+#[async_trait]
+impl SysUserRepository for DieselSysUserRepository {
+    async fn save(&self, user: SysUser) -> Result<()> {
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = get_write_conn(&pool)?;  // 使用 BaseRepository 工具函数
+            diesel::insert_into(sys_user::table)
+                .values(&user)
+                .execute(&mut conn)
+                .map_err(map_db_error)?;  // 使用 BaseRepository 工具函数
+            Ok(())
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
     }
 }
 ```
 
-### 2. 依赖注入模式
+### 2. State 注入模式（当前使用）
 
-**定义**：通过构造函数注入依赖，而不是在内部创建
+**定义**：在应用启动时创建 `AppState`（包含所有服务实例），通过 `State<AppState>` 注入到所有路由处理器
 
-**优点**：
-- 降低耦合
-- 便于测试
-- 支持不同的实现
+**设计考虑**：
+- 服务实例在应用启动时创建一次（在 `app.rs` 的 `create_app()` 中），通过 `with_state()` 注入到 Router
+- 路由处理器通过 `State<AppState>` 提取器获取服务实例，避免每个请求都重复创建服务
+- 提升性能，适合高 QPS 场景
+- 服务仍然通过构造函数接收依赖，保持可测试性
+- 符合 Axum 框架的最佳实践
 
 **示例**：
 ```rust
-// ✅ 正确：通过构造函数注入
+// ✅ 服务定义：通过构造函数接收依赖
 pub struct UserService {
     user_repo: Arc<dyn UserRepository>,
 }
@@ -400,33 +491,57 @@ impl UserService {
     }
 }
 
-// ❌ 错误：在内部创建依赖
-impl UserService {
-    pub fn new() -> Self {
-        let repo = SqlxUserRepository::new(...);  // 不要这样做！
-        Self { user_repo: Arc::new(repo) }
+// ✅ 路由处理器：使用 State 注入服务实例
+pub async fn create_user(
+    State(state): State<AppState>,  // 通过 State 注入服务
+    Json(cmd): Json<CreateSysUserCommand>,
+) -> Json<ApiResult<i64>> {
+    // 使用注入的服务实例（避免重复创建）
+    match state.user_service.create_user(cmd).await {
+        Ok(id) => Json(ApiResult::success(id)),
+        Err(e) => Json(ApiResult::from_error(&e)),
     }
 }
 ```
 
-### 3. 领域驱动设计（DDD）
+### 3. BaseService / IBaseService 模式
 
-**定义**：业务规则封装在领域模型中
+**定义**：所有 Service 都实现 `IBaseService` trait 并组合 `BaseService`，提供统一的通用能力（如缓存访问）
 
 **优点**：
-- 业务逻辑集中
-- 易于理解和维护
-- 不依赖技术细节
+- 统一的通用能力访问接口
+- 易于扩展（未来可添加日志、监控等）
+- 类型安全，通过 trait 确保所有服务都提供通用能力
 
 **示例**：
 ```rust
-// domain/src/order.rs
-impl Order {
-    pub fn transition_to(mut self, new_status: OrderStatus) -> Result<Self> {
-        // 领域规则验证
-        self.validate_transition(new_status)?;
-        self.status = new_status;
-        Ok(self)
+// application/src/service/sys_user/service.rs
+use super::base_service::{IBaseService, BaseService};
+
+pub struct SysUserService {
+    user_repo: Arc<dyn SysUserRepository>,
+    password_service: Arc<dyn PasswordService>,
+    base_service: BaseService,  // 组合 BaseService
+}
+
+impl SysUserService {
+    pub fn new(...) -> Self {
+        Self {
+            // ...
+            base_service: BaseService::new(),
+        }
+    }
+    
+    /// 获取缓存服务（便捷方法）
+    pub fn cache(&self) -> Arc<CacheService> {
+        self.base_service.get_cache()
+    }
+}
+
+// 实现 IBaseService trait
+impl IBaseService for SysUserService {
+    fn cache(&self) -> Option<Arc<CacheService>> {
+        Some(self.cache())
     }
 }
 ```
@@ -435,25 +550,25 @@ impl Order {
 
 ## 文件命名规范
 
-### 领域模型
-- 文件名：`{entity}.rs`（小写，单数）
+### 业务模型（Diesel 模型）
+- 文件名：`models/{entity}.rs`（在 infrastructure 中）
 - 结构体名：`{Entity}`（首字母大写）
-- 示例：`user.rs` → `User`
+- 示例：`models/sys_user.rs` → `SysUser`
 
 ### Repository
-- 接口：`{Entity}Repository`（在shared/src/repository.rs中）
-- 实现：`Sqlx{Entity}Repository`（在infrastructure/src/repository_impl.rs中）
-- 示例：`UserRepository`、`SqlxUserRepository`
+- 接口：`{Entity}Repository` trait（在infrastructure/src/repository/{entity}/mod.rs中定义）
+- 实现：`Diesel{Entity}Repository`（在infrastructure/src/repository/{entity}/repository.rs中）
+- 示例：`SysUserRepository`（定义在infrastructure层）、`DieselSysUserRepository`
 
 ### Service
-- 文件名：`{entity}_service.rs`
+- 目录结构：`service/{entity}/service.rs`
 - 结构体名：`{Entity}Service`
-- 示例：`user_service.rs` → `UserService`
+- 示例：`service/sys_user/service.rs` → `SysUserService`
 
 ### 路由
-- 文件名：`{entity}.rs`
+- 目录结构：`routes/{entity}/handlers.rs`
 - 函数名：`{action}_{entity}`
-- 示例：`user.rs` → `create_user`、`get_user`
+- 示例：`routes/sys_user/handlers.rs` → `create_user`、`get_user`
 
 ### 中间件
 - 文件名：`{name}.rs`
@@ -466,11 +581,27 @@ impl Order {
 
 本文档梳理了Rust-Api项目的完整结构，包括：
 
-1. ✅ **5个核心模块**：shared、domain、application、infrastructure、api-host
+1. ✅ **4个核心模块**：shared、application、infrastructure、api-host
 2. ✅ **清晰的职责划分**：每层职责单一，边界清晰
 3. ✅ **依赖关系**：避免循环依赖，依赖倒置
-4. ✅ **设计模式**：Repository模式、依赖注入、DDD
+4. ✅ **设计模式**：Repository模式、State注入模式、BaseService/IBaseService模式
+5. ✅ **核心特性**：
+   - 雪花ID生成器（统一使用 i64 作为实体ID）
+   - Diesel ORM（Migration First 模式）
+   - 多级缓存（本地缓存 + Redis）
+   - 完整的审计字段支持（创建人、创建时间、更新人、更新时间）
+   - 乐观锁版本号
+   - 逻辑删除
+
+**关键模块说明**：
+- **bootstrap.rs**：应用启动引导，按顺序初始化所有基础设施组件
+- **server.rs**：HTTP服务器启动，支持自动打开 Swagger UI
+- **snowflake.rs**：雪花ID生成器，基于 ferroid 库实现
+- **BaseService / IBaseService**：基础服务接口和实现，所有 Service 都实现 `IBaseService` trait 并组合 `BaseService`，提供统一的缓存等通用能力
+- **BaseRepository**：基础仓储工具函数，所有 Repository 都使用其提供的 `get_write_conn`、`get_read_conn`、`map_db_error` 等工具函数
+- **AppState**：应用状态管理，包含所有服务实例，通过 `State<AppState>` 注入到路由处理器
 
 **下一步**：
 - 阅读 [DEVELOPMENT_GUIDE(开发指导).md](./DEVELOPMENT_GUIDE(开发指导).md) 学习如何开发新功能
+- 阅读 [QUICKSTART(快速启动指南).md](./QUICKSTART(快速启动指南).md) 了解如何启动项目
 - 查看示例代码理解实际实现

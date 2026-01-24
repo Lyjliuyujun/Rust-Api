@@ -12,9 +12,6 @@ path = "src/main.rs"
 # 共享模块
 shared = { path = "../shared" }
 
-# 领域模块
-domain = { path = "../domain" }
-
 # 应用服务模块
 application = { path = "../application" }
 

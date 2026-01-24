@@ -2,8 +2,6 @@
 members = [
     "api-host",
     "infrastructure",
-    "domain",
-    "domain-macros",
     "application",
     "shared",
 ]
@@ -36,8 +34,18 @@ axum = "0.8.8"
 tower = "0.5.3"
 tower-http = { version = "0.6.8", features = ["cors", "trace", "compression-gzip"] }
 
-# 数据库
-sea-orm = { version = "0.12", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-chrono"] }
+# 数据库（Diesel 作为主 ORM）
+# 注意：在 Windows 上，如果遇到 libpq.lib 链接错误，有两个解决方案：
+# 1. 使用 bundled 特性（推荐，但会增加编译时间）：取消下面 pq-sys 的注释
+# 2. 安装 PostgreSQL 并设置环境变量 PQ_LIB_DIR（例如：C:\Program Files\PostgreSQL\16\lib）
+diesel = { version = "2.3.5", features = ["postgres", "r2d2", "chrono"] }
+# 使用 bundled 特性：自动编译 PostgreSQL 客户端库，无需系统安装 libpq
+# 这会增加编译时间，但避免了在 Windows 上安装 PostgreSQL 客户端库的需要
+# Diesel 2.3.5 使用 pq-sys (>=0.4.0, <0.8.0)
+pq-sys = { version = "0.7", features = ["bundled"] }
+# OpenSSL：使用 vendored 特性自动编译 OpenSSL（pq-sys bundled 需要）
+# 这会进一步增加编译时间，但避免了在 Windows 上安装 OpenSSL 的需要
+openssl-sys = { version = "0.9", features = ["vendored"] }
 
 # 缓存
 redis = { version = "1.0.2", features = ["tokio-comp", "connection-manager"] }
@@ -50,6 +58,7 @@ reqwest = { version = "0.13.1", features = ["json"] }
 ferroid = { version = "0.7", features = ["snowflake", "atomic", "serde", "std", "alloc"] }
 chrono = { version = "0.4.42", features = ["serde"] }
 async-trait = "0.1.89"
+once_cell = "1.20.2"
 
 # 配置管理
 config = "0.15.19"

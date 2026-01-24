@@ -9,8 +9,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 anyhow.workspace = true
-uuid.workspace = true
+# uuid 已移除，统一使用雪花ID（i64）
 chrono.workspace = true
-sqlx.workspace = true
 redis.workspace = true
 async-trait.workspace = true
+ferroid.workspace = true
+tracing.workspace = true
+once_cell.workspace = true

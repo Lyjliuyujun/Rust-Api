@@ -1,10 +1,8 @@
 #![allow(dead_code)]
 #![allow(unused)]
 
-pub mod user_service;
-pub mod order_service;
-pub mod repository;
+pub mod service;
 
-pub use user_service::{UserService, CreateUserCommand};
-pub use order_service::{OrderService, CreateOrderCommand};
-pub use repository::{UserRepository, OrderRepository};
+pub use service::{IBaseService, BaseService};
+pub use service::sys_user::{SysUserService, CreateSysUserCommand, UpdateSysUserCommand};
+pub use service::sys_role::{SysRoleService, CreateSysRoleCommand, UpdateSysRoleCommand};

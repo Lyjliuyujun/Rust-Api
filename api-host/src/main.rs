@@ -12,6 +12,7 @@ mod middleware;
 mod openapi;
 mod bootstrap;
 mod server;
+mod state;
 #[macro_use]
 mod macros;
 

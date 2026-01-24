@@ -17,10 +17,10 @@
                │
     ┌──────────┼──────────┬──────────────┐
     │          │          │              │
-┌───▼────┐ ┌──▼──────┐ ┌─▼──────────┐ ┌▼──────────┐
-│application│infrastructure│  shared   │ │  domain  │
-│ (服务层) │ (基础设施) │ (共享接口) │ │(领域模型) │
-└───┬────┘ └──┬──────┘ └─┬──────────┘ └┬──────────┘
+┌───▼────┐ ┌──▼──────┐ ┌─▼──────────┐
+│application│infrastructure│  shared   │
+│ (服务层) │ (基础设施) │ (共享接口) │
+└───┬────┘ └──┬──────┘ └─┬──────────┘
     │          │          │             │
     └──────────┼──────────┼─────────────┘
                │          │
@@ -41,39 +41,18 @@ shared
 ├── anyhow (错误处理)
 ├── uuid (UUID类型)
 ├── chrono (时间类型)
-├── sqlx (数据库类型，仅类型)
 ├── redis (Redis类型，仅类型)
 └── async-trait (异步trait支持)
 ```
 
 **被依赖**：
-- domain
 - application
 - infrastructure
 - api-host
 
 ---
 
-### 2. domain（领域模型层）
-
-```
-domain
-├── shared
-│   ├── error (错误类型)
-│   ├── types (共享类型)
-│   └── result (响应格式)
-├── serde (序列化)
-├── uuid (UUID类型)
-└── chrono (时间类型)
-```
-
-**被依赖**：
-- application
-- infrastructure
-
----
-
-### 3. application（应用服务层）
+### 2. application（应用服务层）
 
 ```
 application
@@ -82,10 +61,9 @@ application
 │   ├── types (共享类型)
 │   ├── result (响应格式)
 │   └── crypto (PasswordService trait)
-├── domain
-│   ├── User (用户模型)
-│   ├── Order (订单模型)
-│   └── DomainEvent (领域事件)
+├── infrastructure
+│   ├── models (业务模型：SysUser、SysRole 等)
+│   └── repository (Repository trait：SysUserRepository 等)
 ├── tokio (异步运行时)
 ├── async-trait (异步trait支持)
 ├── serde (序列化)
@@ -94,12 +72,11 @@ application
 ```
 
 **被依赖**：
-- infrastructure (Repository实现需要Repository trait)
 - api-host
 
 ---
 
-### 4. infrastructure（基础设施层）
+### 3. infrastructure（基础设施层）
 
 ```
 infrastructure
@@ -108,18 +85,12 @@ infrastructure
 │   ├── types (共享类型)
 │   ├── result (响应格式)
 │   └── crypto (PasswordService trait)
-├── domain
-│   ├── User (用户模型)
-│   ├── Order (订单模型)
-│   └── DomainEvent (领域事件)
-├── application
-│   └── repository (Repository trait)
 ├── tokio (异步运行时)
 ├── serde, serde_json (序列化)
 ├── anyhow, thiserror (错误处理)
 ├── tracing, tracing-subscriber (日志)
 ├── config (配置管理)
-├── sqlx, sea-orm (数据库)
+├── diesel (数据库 ORM / 查询构建器)
 ├── redis, moka (缓存)
 ├── reqwest (HTTP客户端)
 ├── async-trait (异步trait支持)
@@ -132,7 +103,7 @@ infrastructure
 
 ---
 
-### 5. api-host（API入口）
+### 4. api-host（API入口）
 
 ```
 api-host
@@ -141,17 +112,18 @@ api-host
 │   ├── types (共享类型)
 │   ├── result (响应格式)
 │   └── crypto (PasswordService trait)
-├── domain (可选，直接使用领域模型)
+├── infrastructure (使用 Repository trait 和 models)
 ├── application
-│   ├── UserService (用户服务)
-│   ├── OrderService (订单服务)
-│   └── repository (Repository trait)
+│   ├── SysUserService (系统用户服务)
+│   ├── SysRoleService (系统角色服务)
+│   └── IBaseService (基础服务接口)
 ├── infrastructure
 │   ├── AppConfig (配置)
 │   ├── DatabasePool (数据库连接池)
 │   ├── CacheService (缓存服务)
 │   ├── Argon2PasswordService (密码服务)
-│   └── SqlxUserRepository, SqlxOrderRepository (Repository实现)
+│   ├── DieselSysUserRepository, DieselSysRoleRepository (Repository实现)
+│   └── SysUserRepository (Repository trait)
 ├── tokio (异步运行时)
 ├── axum, tower, tower-http (Web框架)
 ├── serde, serde_json (序列化)
@@ -171,18 +143,14 @@ api-host
 
 1. **shared → 无业务模块**
    - ✅ shared 只依赖标准库和基础工具库
-   - ✅ shared 不依赖 domain、application、infrastructure
+   - ✅ shared 不依赖 application、infrastructure
 
-2. **domain → shared**
-   - ✅ domain 只依赖 shared
-   - ✅ domain 不依赖 application、infrastructure、api-host
+2. **application → shared, infrastructure**
+   - ✅ application 依赖 shared 和 infrastructure（使用 Repository trait 和 models）
+   - ✅ application 通过 infrastructure 的 Repository trait 访问数据
 
-3. **application → shared, domain**
-   - ✅ application 依赖 shared 和 domain
-   - ✅ application 不依赖 infrastructure（避免循环依赖）
-
-4. **infrastructure → shared, domain, application**
-   - ✅ infrastructure 依赖 shared、domain、application
+3. **infrastructure → shared**
+   - ✅ infrastructure 依赖 shared（定义 Repository trait 和实现，提供技术基础设施）
    - ✅ infrastructure 不依赖 api-host
 
 5. **api-host → 所有模块**
@@ -191,14 +159,14 @@ api-host
 
 ### ❌ 禁止的依赖关系
 
-1. **shared → domain/application/infrastructure**
+1. **shared → application/infrastructure**
    - ❌ shared 不能依赖任何业务模块
 
-2. **domain → application/infrastructure/api-host**
-   - ❌ domain 不能依赖服务层和基础设施层
+2. **application → api-host**
+   - ❌ application 不能依赖 api-host（避免循环依赖）
 
 3. **application → infrastructure**
-   - ❌ application 不能直接依赖 infrastructure（通过接口解耦）
+   - ✅ application 可以依赖 infrastructure（使用 Repository trait 和 models）
 
 4. **infrastructure → api-host**
    - ❌ infrastructure 不能依赖 api-host
@@ -210,13 +178,17 @@ api-host
 ### Repository 接口
 
 ```
-定义位置：application/src/repository.rs
-├── UserRepository trait
-└── OrderRepository trait
+定义位置：infrastructure/src/repository/{entity}/mod.rs
+├── SysUserRepository trait（定义在infrastructure层）
+└── （sys_role 不使用 trait，直接使用具体类型）
 
-实现位置：infrastructure/src/repository_impl.rs
-├── SqlxUserRepository (实现 UserRepository)
-└── SqlxOrderRepository (实现 OrderRepository)
+实现位置：infrastructure/src/repository/{entity}/repository.rs
+├── DieselSysUserRepository (实现 SysUserRepository trait)
+└── DieselSysRoleRepository (直接实现，不使用 trait)
+
+说明：
+- sys_user 使用 trait 方式（展示可测试性和可替换性）
+- sys_role 使用具体类型方式（展示更直接和性能略好的方式）
 ```
 
 ### PasswordService 接口
@@ -252,12 +224,7 @@ api-host
        │
        ▼
 ┌──────────────────────┐
-│ application/service  │ 服务层（业务流程编排）
-└──────┬───────────────┘
-       │
-       ▼
-┌──────────────────────┐
-│ domain/{entity}      │ 领域模型层（业务规则验证）
+│ application/service  │ 服务层（业务规则验证和流程编排）
 └──────┬───────────────┘
        │
        ▼
@@ -289,15 +256,15 @@ api-host
        ▼
 ┌──────────────────────┐
 │ app.rs               │ 应用组装
-│ - 创建Repository     │
-│ - 创建Service        │
+│ - 创建AppState       │
 │ - 创建Router         │
+│ - 注入State          │
 └──────┬───────────────┘
        │
        ▼
 ┌──────────────────────┐
-│ routes/{entity}.rs   │ 路由处理器
-│ - 注入State(Service) │
+│ routes/{entity}/handlers.rs │ 路由处理器
+│ - 通过State<AppState>提取服务 │
 │ - 处理HTTP请求       │
 └──────────────────────┘
 ```
@@ -309,7 +276,6 @@ api-host
 | 模块 | 定义接口 | 实现接口 | 业务逻辑 | 技术实现 |
 |------|---------|---------|---------|---------|
 | shared | ✅ | ❌ | ❌ | ❌ |
-| domain | ❌ | ❌ | ✅ | ❌ |
 | application | ✅ | ❌ | ✅ | ❌ |
 | infrastructure | ❌ | ✅ | ❌ | ✅ |
 | api-host | ❌ | ❌ | ❌ | ✅ |
@@ -320,14 +286,21 @@ api-host
 
 本项目采用清晰的分层架构：
 
-1. **shared**：最底层，提供基础类型和接口
-2. **domain**：领域模型层，包含业务规则
-3. **application**：服务层，定义Repository接口
-4. **infrastructure**：基础设施层，实现所有接口
-5. **api-host**：最顶层，组装所有模块
+1. ✅ **shared**：最底层，提供基础类型和接口
+2. ✅ **application**：服务层，实现业务流程编排（Service不使用Service trait，但实现`IBaseService`）
+3. ✅ **infrastructure**：基础设施层，定义Repository trait并实现，提供技术基础设施
+4. ✅ **api-host**：最顶层，组装所有模块，通过`AppState`和`State`注入服务
+
+**重要说明**：
+- ✅ **Repository trait 定义在 infrastructure 层**，Service 文件中直接使用 `use infrastructure::{Entity}Repository;` 导入
+- ✅ **Service 不使用 Service trait**：各实体的 Service 采用独立实现方式，但都实现 `IBaseService` trait 提供通用能力
+- ✅ **Repository 设计差异**：`sys_user` 使用 trait（`Arc<dyn SysUserRepository>`），`sys_role` 使用具体类型（`Arc<DieselSysRoleRepository>`）。这是**有意展示两种方式**，供开发者参考选择。
+- ✅ **Handler 使用 State 注入**：所有路由处理器通过 `State<AppState>` 获取服务实例，避免重复创建
+- ✅ **预留模块已集成**：所有 Repository 使用 BaseRepository 工具函数，所有 Service 实现 IBaseService 并组合 BaseService
 
 这种设计确保了：
 - ✅ 清晰的职责划分
 - ✅ 避免循环依赖
 - ✅ 易于测试和维护
-- ✅ 支持依赖注入
+- ✅ 高性能的服务复用（通过State注入）
+- ✅ 统一的通用能力（通过IBaseService）

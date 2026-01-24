@@ -1,22 +1,29 @@
 use utoipa::OpenApi;
-use crate::routes::health::HealthStatus;
+use application::{CreateSysUserCommand, UpdateSysUserCommand, CreateSysRoleCommand, UpdateSysRoleCommand};
 
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        crate::routes::health::health_check,
-        crate::routes::user::create_user,
-        crate::routes::user::get_user,
-        crate::routes::order::create_order,
-        crate::routes::order::get_order,
+        crate::routes::sys_user::handlers::create_user,
+        crate::routes::sys_user::handlers::update_user,
+        crate::routes::sys_user::handlers::get_user,
+        crate::routes::sys_user::handlers::list_users,
+        crate::routes::sys_user::handlers::delete_user,
+        crate::routes::sys_role::handlers::create_role,
+        crate::routes::sys_role::handlers::update_role,
+        crate::routes::sys_role::handlers::get_role,
+        crate::routes::sys_role::handlers::list_roles,
+        crate::routes::sys_role::handlers::delete_role,
     ),
     components(schemas(
-        HealthStatus,
+        CreateSysUserCommand,
+        UpdateSysUserCommand,
+        CreateSysRoleCommand,
+        UpdateSysRoleCommand,
     )),
     tags(
-        (name = "health", description = "健康检查相关接口"),
-        (name = "users", description = "用户管理相关接口"),
-        (name = "orders", description = "订单管理相关接口"),
+        (name = "sys-users", description = "系统用户管理相关接口"),
+        (name = "sys-roles", description = "系统角色管理相关接口"),
     ),
 )]
 pub struct ApiDoc;

@@ -4,13 +4,14 @@
 
 ## 📖 快速导航
 
-- **[快速启动指南](QUICKSTART(快速启动指南).md)** - 详细的运行步骤和测试方法
-- **[项目结构文档](PROJECT_STRUCTURE(项目结构).md)** - 详细的模块结构和职责说明
-- **[架构分析文档](ARCHITECTURE_ANALYSIS(架构分析与依赖关系).md)** - 依赖关系和作用关系详细分析
-- **[依赖关系图](DEPENDENCY_GRAPH(依赖关系图).md)** - 图形化的依赖关系展示
-- **[开发指南](DEVELOPMENT_GUIDE(开发指导).md)** - 完整的开发流程和最佳实践
-- **[配置说明](CONFIGURATION(配置管理说明).md)** - 配置管理和环境变量使用
-- **[项目梳理总结](PROJECT_REVIEW(项目梳理总结).md)** - 项目梳理和文档补充总结
+- **[快速启动指南](docs/QUICKSTART(快速启动指南).md)** - 详细的运行步骤和测试方法
+- **[项目结构文档](docs/PROJECT_STRUCTURE(项目结构).md)** - 详细的模块结构和职责说明
+- **[架构分析文档](docs/ARCHITECTURE_ANALYSIS(架构分析与依赖关系).md)** - 依赖关系和作用关系详细分析
+- **[依赖关系图](docs/DEPENDENCY_GRAPH(依赖关系图).md)** - 图形化的依赖关系展示
+- **[开发指南](docs/DEVELOPMENT_GUIDE(开发指导).md)** - 完整的开发流程和最佳实践
+- **[配置说明](docs/CONFIGURATION(配置管理说明).md)** - 配置管理和环境变量使用
+- **[模块化与文档审查报告](docs/MODULARIZATION_AND_DOCUMENTATION_REVIEW(模块化与文档审查报告).md)** - 模块化/原子化检查与文档充分性评估
+- **[预留模块使用指南](docs/RESERVED_MODULES_GUIDE(预留模块使用指南).md)** - BaseRepository、BaseService 使用说明
 - **[宏使用示例](api-host/src/routes/MACROS_EXAMPLES(路由宏使用示例).md)** - 路由宏的使用方法和完整示例
 - [项目结构](#项目结构) - 了解项目目录结构
 - [快速开始](#快速开始) - 安装依赖和运行项目
@@ -31,9 +32,8 @@ Rust-Api/
 │       ├── app.rs          # 应用组装
 │       ├── openapi.rs      # OpenAPI文档定义
 │       ├── routes/         # 路由模块
-│       │   ├── health.rs   # 健康检查
-│       │   ├── user.rs     # 用户路由
-│       │   └── order.rs    # 订单路由
+│       │   ├── sys_user/   # 系统用户路由
+│       │   └── sys_role/   # 系统角色路由
 │       └── middleware/     # 中间件模块
 │           └── auth.rs    # 认证中间件
 ├── infrastructure/         # 基础设施层
@@ -41,23 +41,23 @@ Rust-Api/
 │   └── src/
 │       ├── config.rs          # 配置管理
 │       ├── logging.rs         # 日志初始化
-│       ├── database.rs        # 数据库连接池
+│       ├── database.rs        # 数据库连接池（Diesel）
 │       ├── cache.rs           # 多级缓存服务
 │       ├── crypto.rs          # 密码服务实现
 │       ├── http_client.rs     # HTTP客户端
-│       └── repository_impl.rs # Repository实现
-├── domain/                 # 领域模型层
-│   ├── Cargo.toml
-│   └── src/
-│       ├── user.rs
-│       ├── order.rs
-│       └── events.rs
+│       ├── models/            # 业务模型（Diesel 模型）
+│       │   ├── sys_user.rs    # 系统用户模型
+│       │   └── sys_role.rs    # 系统角色模型
+│       └── repository/       # Repository实现
+│           ├── sys_user/      # 用户Repository
+│           └── sys_role/      # 角色Repository
 ├── application/            # 应用服务层
 │   ├── Cargo.toml
 │   └── src/
-│       ├── user_service.rs    # 用户服务
-│       ├── order_service.rs    # 订单服务
-│       └── repository.rs       # Repository接口定义
+│       ├── repository.rs      # Repository接口定义
+│       └── service/           # 服务实现
+│           ├── sys_user/      # 用户服务
+│           └── sys_role/      # 角色服务
 └── shared/                 # 共享代码
     ├── Cargo.toml
     └── src/
@@ -69,11 +69,13 @@ Rust-Api/
 
 ## 架构特点
 
-- ✅ **模块化设计**：清晰的层次结构，职责分离
-- ✅ **类型安全**：充分利用Rust类型系统
+- ✅ **模块化设计**：清晰的分层结构，职责分离
+- ✅ **类型安全**：充分利用Rust类型系统和Diesel的编译时查询验证
 - ✅ **异步优先**：基于Tokio异步运行时
 - ✅ **高性能**：零成本抽象，无GC
 - ✅ **可扩展**：支持业务模块快速接入
+- ✅ **Diesel ORM**：使用Diesel作为唯一ORM，Migration First模式
+- ✅ **雪花ID**：统一使用雪花ID（i64）作为实体ID
 
 ## 快速开始
 
@@ -114,6 +116,7 @@ Rust-Api/
   ```
   > **注意**：安装时必须勾选"使用 C++ 的桌面开发"工作负载
 
+
 **Linux (Ubuntu/Debian):**
 ```bash
 sudo apt-get update
@@ -152,10 +155,6 @@ brew install cmake openssl pkg-config postgresql
 ```toml
 # 修改 reqwest 配置
 reqwest = { version = "0.13.1", features = ["json", "rustls-tls"], default-features = false }
-
-# 修改 sqlx 配置
-sqlx = { version = "0.7", features = ["postgres", "runtime-tokio-rustls", "chrono", "uuid"] }
-sea-orm = { version = "0.12", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros"] }
 ```
 
 ### 安装依赖
@@ -215,7 +214,54 @@ error: failed to run custom build command for `openssl-sys`
 **解决方案**：
 - Linux: `sudo apt-get install libssl-dev` 或 `sudo dnf install openssl-devel`
 - macOS: `brew install openssl`
-- Windows: 通常不需要（使用系统自带的 schannel）
+- Windows: 
+  - 如果使用 `bundled` 特性（项目默认配置），可能需要安装 **Strawberry Perl**（见问题4）
+  - 或者安装 PostgreSQL 客户端库并设置环境变量 `PQ_LIB_DIR`
+  - 或者使用系统自带的 schannel（需要修改配置）
+
+#### 问题4: 缺少 Perl（Windows）- 构建 OpenSSL 相关依赖时
+
+**问题原因**：
+- 项目使用了 `openssl-sys` 的 `vendored` 特性（在 `Cargo.toml` 中配置）
+- 当使用 `bundled` 特性编译 PostgreSQL 客户端库（`pq-sys`）时，需要 Perl 来构建 OpenSSL
+- OpenSSL 的构建脚本（Configure）需要 Perl 来执行
+
+**错误信息**：
+```
+error: failed to run custom build command for `openssl-sys`
+Can't locate ExtUtils/MakeMaker.pm
+```
+或
+```
+error: failed to run custom build command for `openssl-sys`
+perl: command not found
+```
+
+**解决方案**：
+```powershell
+# 1. 安装 Strawberry Perl
+winget install StrawberryPerl.StrawberryPerl
+
+# 2. 安装后重启命令行或重新加载环境变量
+# 确保 Perl 已添加到 PATH 环境变量
+
+# 3. 验证 Perl 安装
+perl --version
+
+# 4. 清理构建缓存并重新构建
+cargo clean
+cargo build
+```
+
+**为什么需要 Perl？**
+- OpenSSL 的构建系统使用 Perl 脚本（Configure）来生成 Makefile
+- `openssl-sys` 的 `vendored` 特性会在编译时自动构建 OpenSSL，需要 Perl 来执行构建脚本
+- 项目配置了 `pq-sys` 的 `bundled` 特性和 `openssl-sys` 的 `vendored` 特性，这些都需要 Perl
+
+**替代方案**：
+如果不想安装 Perl，可以：
+1. 安装 PostgreSQL 客户端库，并设置环境变量 `PQ_LIB_DIR`
+2. 修改 `Cargo.toml`，移除 `bundled` 和 `vendored` 特性（需要系统已安装 PostgreSQL 和 OpenSSL）
 
 ### 配置
 
@@ -296,6 +342,77 @@ CREATE DATABASE rust_api;
 \q
 ```
 
+### 数据库迁移（使用 Diesel）
+
+项目使用 **Diesel ORM** 的 **Migration First** 模式，**不会自动创建表结构**。在首次运行应用之前，必须手动运行数据库迁移来创建表结构。
+
+#### 1. 安装 Diesel CLI
+
+```bash
+# 安装 diesel-cli（仅支持 PostgreSQL）
+cargo install diesel_cli --no-default-features --features postgres
+```
+
+**Windows 注意事项**：
+- 如果遇到 `libpq.lib` 链接错误，项目已配置使用 `bundled` 特性，会自动编译 PostgreSQL 客户端库
+- 这需要 CMake 和 C++ 编译器（见上方"系统构建工具"部分）
+- 或者安装 PostgreSQL 并设置环境变量 `PQ_LIB_DIR`（例如：`C:\Program Files\PostgreSQL\16\lib`）
+
+#### 2. 运行数据库迁移
+
+```bash
+# Windows PowerShell
+# 设置数据库连接URL
+$env:DATABASE_URL="postgresql://postgres:postgres@localhost:5432/rust_api"
+
+# 运行所有待执行的迁移
+diesel migration run
+
+# Linux/macOS
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/rust_api"
+diesel migration run
+```
+
+**迁移说明**：
+- 迁移文件位于 `migrations/` 目录
+- 每个迁移包含 `up.sql`（创建表）和 `down.sql`（回滚）
+- 项目已包含以下迁移：
+  - `20250101000000_create_sys_user_table` - 创建系统用户表
+  - `20250101000001_create_sys_role_table` - 创建系统角色表
+
+#### 3. 验证迁移
+
+```bash
+# 连接到数据库验证表是否创建成功
+psql -U postgres -d rust_api
+
+# 查看所有表
+\dt
+
+# 应该看到 sys_user 和 sys_role 表
+# 退出
+\q
+```
+
+#### 4. 回滚迁移（如需要）
+
+```bash
+# 回滚最后一次迁移
+diesel migration revert
+
+# 查看迁移状态
+diesel migration list
+```
+
+**重要提示**：
+- ⚠️ **项目启动前必须先运行迁移**，否则会因表不存在而报错
+- ⚠️ **Diesel 采用 Migration First 模式**，不支持自动创建表
+- ⚠️ `infrastructure/src/schema.rs` 中的 `diesel::table!` 宏只是**描述**表结构，不用于创建表
+- ✅ 迁移文件可以版本控制，便于团队协作和部署
+
+更多详细信息请参考：
+- **[migrations/README.md](migrations/README.md)** - 迁移详细说明与表创建指南
+
 ### 运行
 
 #### 开发模式
@@ -308,11 +425,21 @@ cargo run --bin api-host
 
 服务启动后，你应该看到类似输出：
 ```
-配置加载成功: AppConfig { ... }
+日志系统初始化完成
+配置加载成功
 数据库连接池初始化成功
 缓存服务初始化成功
+雪花ID生成器初始化成功: machine_id=37
 服务器启动在: 0.0.0.0:3000
 ```
+
+**启动流程说明**：
+1. **日志系统初始化** - 最先初始化，确保后续日志可以输出
+2. **配置加载** - 从 `config/app.toml` 或环境变量加载配置
+3. **数据库连接池初始化** - 初始化 PostgreSQL 连接池（**需要先运行迁移创建表**）
+4. **缓存服务初始化** - 初始化 Redis 连接和本地缓存
+5. **雪花ID生成器初始化** - 初始化全局雪花ID生成器（基于 ferroid 库）
+6. **HTTP服务器启动** - 启动 Axum HTTP 服务器，监听指定端口
 
 #### 发布模式
 
@@ -335,16 +462,16 @@ cargo build --release
 #### 1. 健康检查
 
 ```powershell
-# PowerShell
-Invoke-WebRequest -Uri http://localhost:3000/health
+# PowerShell - 访问 Swagger UI（如果启用）
+Start-Process http://localhost:3000/swagger-ui
 
 # 或使用浏览器访问
-# http://localhost:3000/health
+# http://localhost:3000/swagger-ui
 ```
 
 ```bash
-# curl
-curl http://localhost:3000/health
+# curl - 访问 Swagger UI（如果启用）
+curl http://localhost:3000/swagger-ui
 ```
 
 #### 2. 使用测试脚本
@@ -356,7 +483,7 @@ cd Rust-Api
 .\test-api.ps1
 ```
 
-#### 3. 创建用户示例
+#### 3. 创建系统用户示例
 
 ```powershell
 # PowerShell
@@ -366,7 +493,7 @@ $body = @{
     password = "123456"
 } | ConvertTo-Json
 
-Invoke-WebRequest -Uri http://localhost:3000/api/users `
+Invoke-WebRequest -Uri http://localhost:3000/api/sys/users `
     -Method POST `
     -ContentType "application/json" `
     -Body $body
@@ -374,7 +501,7 @@ Invoke-WebRequest -Uri http://localhost:3000/api/users `
 
 ```bash
 # curl
-curl -X POST http://localhost:3000/api/users \
+curl -X POST http://localhost:3000/api/sys/users \
   -H "Content-Type: application/json" \
   -d '{"username":"testuser","email":"test@example.com","password":"123456"}'
 ```
@@ -382,7 +509,7 @@ curl -X POST http://localhost:3000/api/users \
 ### 详细运行指南
 
 更多详细的运行说明、故障排查和测试方法，请参考：
-- **[QUICKSTART(快速启动指南).md](QUICKSTART(快速启动指南).md)** - 快速启动详细指南
+- **[QUICKSTART(快速启动指南).md](docs/QUICKSTART(快速启动指南).md)** - 快速启动详细指南
 
 ### 单元测试
 
@@ -396,30 +523,36 @@ cargo test --package shared
 
 ## API端点
 
-### 基础端点
-- `GET /health` - 健康检查
+### 系统用户管理（sys_user）
+- `POST /api/sys/users` - 创建系统用户
+- `GET /api/sys/users` - 分页查询系统用户
+- `GET /api/sys/users/{id}` - 获取用户信息
+- `PUT /api/sys/users/{id}` - 更新用户
+- `DELETE /api/sys/users/{id}` - 软删除用户
 
-### 用户管理
-- `POST /api/users` - 创建用户
-- `GET /api/users/{id}` - 获取用户信息
-
-### 订单管理
-- `POST /api/orders` - 创建订单
-- `GET /api/orders/{id}` - 获取订单信息
+### 系统角色管理（sys_role）
+- `POST /api/sys/roles` - 创建系统角色
+- `GET /api/sys/roles` - 分页查询系统角色
+- `GET /api/sys/roles/{id}` - 获取角色信息
+- `PUT /api/sys/roles/{id}` - 更新角色
+- `DELETE /api/sys/roles/{id}` - 软删除角色
 
 ### API文档
 - `GET /swagger-ui` - Swagger UI 文档界面（需在配置中启用）
 - `GET /api-docs/openapi.json` - OpenAPI JSON 规范
 
-> **注意**：Swagger UI 默认在开发环境启用，生产环境建议禁用。配置方法见 [CONFIGURATION(配置管理说明).md](CONFIGURATION(配置管理说明).md)
+> **注意**：Swagger UI 默认在开发环境启用，生产环境建议禁用。配置方法见 [CONFIGURATION(配置管理说明).md](docs/CONFIGURATION(配置管理说明).md)
 
 ## 开发指南
 
 ### 添加新业务模块
 
-1. 在 `domain` 模块中定义领域模型
-2. 在 `application` 模块中实现服务层
-3. 在 `api-host` 模块中添加路由和处理器
+1. 在 `infrastructure` 中定义 Model、Schema、Repository（trait + 实现）
+2. 在 `application` 中实现 Service 与 Command
+3. 在 `api-host` 中添加路由与 Handler，并注册到 OpenAPI
+4. 使用 `diesel migration generate` 创建迁移并执行
+
+详见 [DEVELOPMENT_GUIDE(开发指导).md](docs/DEVELOPMENT_GUIDE(开发指导).md)。
 
 ### 错误处理
 
@@ -566,7 +699,6 @@ RUN apt-get update && apt-get install -y \
 # 复制依赖文件
 COPY Cargo.toml Cargo.lock ./
 COPY shared ./shared
-COPY domain ./domain
 COPY application ./application
 COPY infrastructure ./infrastructure
 COPY api-host ./api-host
@@ -846,11 +978,7 @@ server {
         proxy_set_header Connection "upgrade";
     }
 
-    # 健康检查端点
-    location /health {
-        proxy_pass http://rust_api/health;
-        access_log off;
-    }
+    # API 代理（可根据需要添加健康检查端点）
 }
 ```
 
@@ -925,15 +1053,9 @@ sudo journalctl -u rust-api -p err
 
 #### 健康检查
 
-应用提供健康检查端点：
-
-```bash
-# 检查服务状态
-curl http://localhost:8080/health
-
-# 使用 Nginx 健康检查
-curl https://api.example.com/health
-```
+如需健康检查功能，可以：
+1. 在路由中添加健康检查端点
+2. 或使用 Nginx 直接检查 HTTP 响应状态码
 
 #### 性能监控
 
@@ -1067,7 +1189,7 @@ redis-cli BGSAVE
 | 依赖库 | 系统工具需求 | 说明 |
 |--------|------------|------|
 | `reqwest` (native-tls) | CMake, C++ 编译器 | HTTP 客户端，默认使用 native-tls |
-| `sqlx` (native-tls) | OpenSSL 开发库 | 数据库驱动，使用 native-tls 进行 TLS 连接 |
+| `diesel` + Postgres | PostgreSQL 服务与客户端库 | 数据库 ORM / 查询构建器 |
 | `aws-lc-sys` | CMake | TLS 库的底层实现 |
 
 ### 避免系统依赖的方案
@@ -1085,16 +1207,11 @@ redis-cli BGSAVE
 
 ### 数据库迁移工具
 
-如果需要使用 sqlx 的迁移功能，需要安装 `sqlx-cli`：
+建议使用 Diesel 的迁移工具 `diesel_cli`：
 
 ```bash
-cargo install sqlx-cli --no-default-features --features postgres
+cargo install diesel_cli --no-default-features --features postgres
 ```
-
-**注意**：sqlx-cli 也需要系统依赖（PostgreSQL 客户端库）：
-- Linux: `sudo apt-get install libpq-dev` 或 `sudo dnf install postgresql-devel`
-- macOS: `brew install postgresql`
-- Windows: 通常不需要（使用预编译的二进制）
 
 ## 完整的系统依赖清单
 
@@ -1106,6 +1223,8 @@ cargo install sqlx-cli --no-default-features --features postgres
 | Visual Studio Build Tools | C++ 编译器 | `winget install Microsoft.VisualStudio.2022.BuildTools` |
 | PostgreSQL | 数据库服务器 | `winget install PostgreSQL.PostgreSQL` |
 | Redis | 缓存服务器 | `winget install Redis.Redis` |
+
+> **注意**：如果遇到 Perl 相关错误（见下方"常见构建问题"），需要安装 **Strawberry Perl**：`winget install StrawberryPerl.StrawberryPerl`
 
 ### Linux (Ubuntu/Debian)
 
