@@ -24,11 +24,23 @@ pub async fn create_app(swagger_config: &SwaggerConfig) -> Result<Router<()>> {
     }
     
     let app: Router<()> = app
+        .merge(routes::auth::routes())  // 认证路由不需要认证中间件
+        .merge(routes::upload::routes())  // 上传路由需要认证
         .merge(routes::sys_user::routes())
         .merge(routes::sys_role::routes())
+        .merge(routes::sys_org::routes())
+        .merge(routes::sys_resource::routes())
+        .merge(routes::sys_api::routes())
+        .merge(routes::sys_dictionary::routes())
+        .merge(routes::sys_attachment::routes())
+        .merge(routes::sys_login_log::routes())
+        .merge(routes::sys_audit::routes())
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
-        .layer(axum::middleware::from_fn(middleware::auth::auth_middleware))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            middleware::auth::auth_middleware,
+        ))
         .with_state(state);  // 注入应用状态，得到 Router<()> 方可 serve
     
     Ok(app)

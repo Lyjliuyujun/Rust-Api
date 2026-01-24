@@ -9,6 +9,7 @@ pub mod logging;
 pub mod swagger;
 pub mod snowflake;
 pub mod jwt;
+pub mod upload;
 
 use serde::Deserialize;
 use std::env;
@@ -22,6 +23,7 @@ pub use logging::LoggingConfig;
 pub use swagger::SwaggerConfig;
 pub use snowflake::SnowflakeConfig;
 pub use jwt::JwtConfig;
+pub use upload::{UploadConfig, FileUploadConfig, AttachmentUploadConfig};
 
 /// 应用配置（主配置结构）
 #[derive(Debug, Deserialize, Clone)]
@@ -36,6 +38,8 @@ pub struct AppConfig {
     pub snowflake: SnowflakeConfig,
     #[serde(default)]
     pub jsonwebtoken: JwtConfig,
+    #[serde(default)]
+    pub upload: UploadConfig,
 }
 
 impl Default for AppConfig {
@@ -48,6 +52,7 @@ impl Default for AppConfig {
             swagger: SwaggerConfig::default(),
             snowflake: SnowflakeConfig::default(),
             jsonwebtoken: JwtConfig::default(),
+            upload: UploadConfig::default(),
         }
     }
 }

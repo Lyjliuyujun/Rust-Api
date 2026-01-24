@@ -1,8 +1,30 @@
 pub mod base_repository;
 pub mod sys_user;
 pub mod sys_role;
+pub mod sys_org;
+pub mod sys_resource;
+pub mod sys_api;
+pub mod sys_role_user;
+pub mod sys_role_resource;
+pub mod sys_resource_api_relation;
+pub mod sys_dictionary_header;
+pub mod sys_dictionary_entry;
+pub mod sys_attachment;
+pub mod sys_login_log;
+pub mod sys_audit;
 
 // 导出 BaseRepository 工具函数，供其他 Repository 使用
 pub use base_repository::{map_db_error, get_write_conn, get_read_conn, PgConn};
 pub use sys_user::{DieselSysUserRepository, SysUserRepository};
-pub use sys_role::DieselSysRoleRepository;
+pub use sys_role::{DieselSysRoleRepository, SysRoleRepository};
+pub use sys_org::{DieselSysOrgRepository, SysOrgRepository};
+pub use sys_resource::{DieselSysResourceRepository, SysResourceRepository};
+pub use sys_api::{DieselSysApiRepository, SysApiRepository};
+pub use sys_role_user::{DieselSysRoleUserRepository, SysRoleUserRepository};
+pub use sys_role_resource::{DieselSysRoleResourceRepository, SysRoleResourceRepository};
+pub use sys_resource_api_relation::{DieselSysResourceApiRelationRepository, SysResourceApiRelationRepository};
+pub use sys_dictionary_header::{DieselSysDictionaryHeaderRepository, SysDictionaryHeaderRepository};
+pub use sys_dictionary_entry::{DieselSysDictionaryEntryRepository, SysDictionaryEntryRepository};
+pub use sys_attachment::{DieselSysAttachmentRepository, SysAttachmentRepository};
+pub use sys_login_log::{DieselSysLoginLogRepository, SysLoginLogRepository};
+pub use sys_audit::{DieselSysAuditRepository, SysAuditRepository};

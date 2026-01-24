@@ -16,3 +16,5 @@ async-trait.workspace = true
 ferroid.workspace = true
 tracing.workspace = true
 once_cell.workspace = true
+# OpenAPI文档（用于DTO的Schema生成）
+utoipa.workspace = true

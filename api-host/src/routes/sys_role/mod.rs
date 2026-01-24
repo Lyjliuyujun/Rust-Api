@@ -9,5 +9,8 @@ pub use handlers::{
     update_role,
     get_role,
     list_roles,
+    list_all_roles,
     delete_role,
+    physical_delete_role,
+    batch_delete_roles,
 };

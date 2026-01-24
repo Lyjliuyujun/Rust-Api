@@ -162,9 +162,32 @@ impl SysUserService {
         self.user_repo.find_page(pagination).await
     }
     
+    /// 查询所有用户（不分页）
+    pub async fn find_all(&self) -> Result<Vec<SysUser>> {
+        self.user_repo.find_all().await
+    }
+    
     /// 软删除用户
     pub async fn delete_user(&self, id: i64) -> Result<()> {
         self.user_repo.soft_delete(id).await
+    }
+    
+    /// 物理删除用户
+    pub async fn physical_delete_user(&self, id: i64) -> Result<()> {
+        self.user_repo.physical_delete(id).await
+    }
+    
+    /// 批量删除用户
+    /// 
+    /// # Arguments
+    /// * `ids` - 要删除的用户ID列表
+    /// * `physical` - 是否物理删除（true=物理删除，false=软删除）
+    pub async fn batch_delete_users(&self, ids: Vec<i64>, physical: bool) -> Result<usize> {
+        if physical {
+            self.user_repo.batch_physical_delete(ids).await
+        } else {
+            self.user_repo.batch_soft_delete(ids).await
+        }
     }
     
     /// 验证用户密码

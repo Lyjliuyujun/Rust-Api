@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use diesel::prelude::*;
 use shared::{Result, Pagination, PaginatedResponse};
 use crate::models::SysRole;
-// 直接使用具体类型，不使用 trait
+use crate::repository::sys_role::SysRoleRepository;
 
 use crate::database::DatabasePool;
 use crate::schema::{self, sys_role};
@@ -22,9 +23,9 @@ impl DieselSysRoleRepository {
     }
 }
 
-impl DieselSysRoleRepository {
-    /// 保存角色（插入或更新）
-    pub async fn save(&self, mut role: SysRole) -> Result<()> {
+#[async_trait]
+impl SysRoleRepository for DieselSysRoleRepository {
+    async fn save(&self, mut role: SysRole) -> Result<()> {
         let pool = self.pool.clone();
         tokio::task::spawn_blocking(move || {
             use schema::sys_role::dsl::*;
@@ -48,8 +49,7 @@ impl DieselSysRoleRepository {
         .map_err(|e| map_db_error(e))?
     }
 
-    /// 根据ID查找角色
-    pub async fn find_by_id(&self, role_id: i64) -> Result<Option<SysRole>> {
+    async fn find_by_id(&self, id: i64) -> Result<Option<SysRole>> {
         let pool = self.pool.clone();
         tokio::task::spawn_blocking(move || {
             use schema::sys_role::dsl::*;
@@ -57,7 +57,7 @@ impl DieselSysRoleRepository {
             let mut conn = get_write_conn(&pool)?;
             let result = sys_role
                 .filter(is_deleted.eq(false))
-                .find(role_id)
+                .find(id)
                 .first::<SysRole>(&mut conn)
                 .optional()
                 .map_err(map_db_error)?;
@@ -68,17 +68,16 @@ impl DieselSysRoleRepository {
         .map_err(|e| map_db_error(e))?
     }
 
-    /// 根据编码查找角色
-    pub async fn find_by_code(&self, code_str: &str) -> Result<Option<SysRole>> {
+    async fn find_by_code(&self, code: &str) -> Result<Option<SysRole>> {
         let pool = self.pool.clone();
-        let code_str = code_str.to_string();
+        let code_value = code.to_string();
         tokio::task::spawn_blocking(move || {
             use schema::sys_role::dsl::*;
 
             let mut conn = get_write_conn(&pool)?;
             let result = sys_role
                 .filter(is_deleted.eq(false))
-                .filter(code.eq(code_str))
+                .filter(code.eq(code_value))
                 .first::<SysRole>(&mut conn)
                 .optional()
                 .map_err(map_db_error)?;
@@ -89,8 +88,7 @@ impl DieselSysRoleRepository {
         .map_err(|e| map_db_error(e))?
     }
     
-    /// 分页查询角色
-    pub async fn find_page(&self, pagination: Pagination) -> Result<PaginatedResponse<SysRole>> {
+    async fn find_page(&self, pagination: Pagination) -> Result<PaginatedResponse<SysRole>> {
         let pool = self.pool.clone();
         tokio::task::spawn_blocking(move || {
             use schema::sys_role::dsl::*;
@@ -128,19 +126,95 @@ impl DieselSysRoleRepository {
         .map_err(|e| map_db_error(e))?
     }
     
-    /// 软删除角色
-    pub async fn soft_delete(&self, role_id: i64) -> Result<()> {
+    async fn find_all(&self) -> Result<Vec<SysRole>> {
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_role::dsl::*;
+
+            let mut conn = get_read_conn(&pool)?;
+            let results = sys_role
+                .filter(is_deleted.eq(false))
+                .order(id.desc())
+                .load::<SysRole>(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(results)
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn soft_delete(&self, id: i64) -> Result<()> {
         let pool = self.pool.clone();
         tokio::task::spawn_blocking(move || {
             use schema::sys_role::dsl::*;
 
             let mut conn = get_write_conn(&pool)?;
-            diesel::update(sys_role.find(role_id))
+            diesel::update(sys_role.find(id))
                 .set(is_deleted.eq(true))
                 .execute(&mut conn)
                 .map_err(map_db_error)?;
 
             Ok(())
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn physical_delete(&self, id: i64) -> Result<()> {
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_role::dsl::*;
+
+            let mut conn = get_write_conn(&pool)?;
+            diesel::delete(sys_role.find(id))
+                .execute(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(())
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn batch_soft_delete(&self, ids: Vec<i64>) -> Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_role::dsl::*;
+            use diesel::ExpressionMethods;
+
+            let mut conn = get_write_conn(&pool)?;
+            let count = diesel::update(sys_role.filter(id.eq_any(ids)))
+                .set(is_deleted.eq(true))
+                .execute(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(count)
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn batch_physical_delete(&self, ids: Vec<i64>) -> Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_role::dsl::*;
+            use diesel::ExpressionMethods;
+
+            let mut conn = get_write_conn(&pool)?;
+            let count = diesel::delete(sys_role.filter(id.eq_any(ids)))
+                .execute(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(count)
         })
         .await
         .map_err(|e| map_db_error(e))?

@@ -15,15 +15,15 @@ pub struct JwtConfig {
     pub audience: String,
     
     /// 安全密钥（至少32字节）
-    #[serde(default = "default_security_key")]
+    #[serde(default = "default_security_key", alias = "securityKey")]
     pub security_key: String,
     
     /// Token过期时间（分钟）
-    #[serde(default = "default_expires")]
+    #[serde(default = "default_expires", alias = "expires")]
     pub expires: u64,
     
     /// 刷新Token过期时间（分钟）
-    #[serde(default = "default_refresh_expires")]
+    #[serde(default = "default_refresh_expires", alias = "refreshExpires")]
     pub refresh_expires: u64,
 }
 

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use shared::{Result, Pagination, PaginatedResponse};
 use infrastructure::models::SysRole;
 use shared::snowflake::generate_snowflake_id;
-use infrastructure::DieselSysRoleRepository;
+use infrastructure::{DieselSysRoleRepository, SysRoleRepository};
 use super::super::base_service::{IBaseService, BaseService};
 
 /// 创建系统角色命令
@@ -127,9 +127,32 @@ impl SysRoleService {
         self.role_repo.find_page(pagination).await
     }
     
+    /// 查询所有角色（不分页）
+    pub async fn find_all(&self) -> Result<Vec<SysRole>> {
+        self.role_repo.find_all().await
+    }
+    
     /// 软删除角色
     pub async fn delete_role(&self, id: i64) -> Result<()> {
         self.role_repo.soft_delete(id).await
+    }
+    
+    /// 物理删除角色
+    pub async fn physical_delete_role(&self, id: i64) -> Result<()> {
+        self.role_repo.physical_delete(id).await
+    }
+    
+    /// 批量删除角色
+    /// 
+    /// # Arguments
+    /// * `ids` - 要删除的角色ID列表
+    /// * `physical` - 是否物理删除（true=物理删除，false=软删除）
+    pub async fn batch_delete_roles(&self, ids: Vec<i64>, physical: bool) -> Result<usize> {
+        if physical {
+            self.role_repo.batch_physical_delete(ids).await
+        } else {
+            self.role_repo.batch_soft_delete(ids).await
+        }
     }
 }
 

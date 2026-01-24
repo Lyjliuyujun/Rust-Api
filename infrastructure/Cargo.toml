@@ -47,4 +47,7 @@ chrono.workspace = true
 # 密码加密
 argon2.workspace = true
 
+# JWT
+jsonwebtoken.workspace = true
+
 # Repository trait 定义在 infrastructure 层，不再需要 application 依赖

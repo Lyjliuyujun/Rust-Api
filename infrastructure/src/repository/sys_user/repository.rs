@@ -127,6 +127,24 @@ impl SysUserRepository for DieselSysUserRepository {
         .map_err(|e| map_db_error(e))?
     }
     
+    async fn find_all(&self) -> Result<Vec<SysUser>> {
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_user::dsl::*;
+
+            let mut conn = get_read_conn(&pool)?;
+            let results = sys_user
+                .filter(is_deleted.eq(false))
+                .order(id.desc())
+                .load::<SysUser>(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(results)
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
     async fn soft_delete(&self, user_id: i64) -> Result<()> {
         let pool = self.pool.clone();
         tokio::task::spawn_blocking(move || {
@@ -139,6 +157,65 @@ impl SysUserRepository for DieselSysUserRepository {
                 .map_err(map_db_error)?;
 
             Ok(())
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn physical_delete(&self, user_id: i64) -> Result<()> {
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_user::dsl::*;
+
+            let mut conn = get_write_conn(&pool)?;
+            diesel::delete(sys_user.find(user_id))
+                .execute(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(())
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn batch_soft_delete(&self, ids: Vec<i64>) -> Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_user::dsl::*;
+            use diesel::ExpressionMethods;
+
+            let mut conn = get_write_conn(&pool)?;
+            let count = diesel::update(sys_user.filter(id.eq_any(ids)))
+                .set(is_deleted.eq(true))
+                .execute(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(count)
+        })
+        .await
+        .map_err(|e| map_db_error(e))?
+    }
+    
+    async fn batch_physical_delete(&self, ids: Vec<i64>) -> Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || {
+            use schema::sys_user::dsl::*;
+            use diesel::ExpressionMethods;
+
+            let mut conn = get_write_conn(&pool)?;
+            let count = diesel::delete(sys_user.filter(id.eq_any(ids)))
+                .execute(&mut conn)
+                .map_err(map_db_error)?;
+
+            Ok(count)
         })
         .await
         .map_err(|e| map_db_error(e))?

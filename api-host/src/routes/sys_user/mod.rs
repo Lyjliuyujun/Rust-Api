@@ -9,5 +9,8 @@ pub use handlers::{
     update_user,
     get_user,
     list_users,
+    list_all_users,
     delete_user,
+    physical_delete_user,
+    batch_delete_users,
 };
